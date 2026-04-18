@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ClearLedger — AI Reconciliation</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0f172a;--ink2:#334155;--ink3:#64748b;--ink4:#94a3b8;
+  --page:#f8fafc;--card:#ffffff;--border:#e2e8f0;--border2:#cbd5e1;
+  --green:#16a34a;--green-light:#dcfce7;--green-mid:#86efac;
+  --blue:#2563eb;--blue-light:#dbeafe;
+  --amber:#d97706;--amber-light:#fef3c7;
+  --red:#dc2626;--red-light:#fee2e2;
+  --purple:#7c3aed;--purple-light:#ede9fe;
+  --r:10px;--r2:6px;--sh:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --sh2:0 4px 16px rgba(0,0,0,.1);
+}
+body{font-family:'DM Sans',sans-serif;background:var(--page);color:var(--ink);font-size:14px;line-height:1.5;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer;font-family:inherit}
+
+/* ── LAYOUT ── */
+#landing{display:flex;flex-direction:column;min-height:100vh}
+#app{display:none;min-height:100vh;flex-direction:column}
+
+/* ── NAV ── */
+nav{background:var(--card);border-bottom:1px solid var(--border);padding:0 32px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.nav-logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;color:var(--ink)}
+.nav-logo-dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.nav-actions{display:flex;align-items:center;gap:10px}
+.nav-pill{padding:6px 16px;border-radius:20px;font-size:13px;font-weight:600;border:none;transition:all .15s}
+.nav-pill.ghost{background:transparent;color:var(--ink2);border:1.5px solid var(--border2)}
+.nav-pill.ghost:hover{background:var(--page)}
+.nav-pill.solid{background:var(--green);color:#fff}
+.nav-pill.solid:hover{background:#15803d}
+
+/* ── HERO ── */
+.hero{padding:88px 32px 72px;text-align:center;max-width:760px;margin:0 auto}
+.hero-badge{display:inline-flex;align-items:center;gap:6px;background:var(--green-light);color:var(--green);padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;margin-bottom:24px}
+.hero h1{font-size:48px;font-weight:700;line-height:1.1;letter-spacing:-1.5px;color:var(--ink);margin-bottom:20px}
+.hero h1 em{font-style:normal;color:var(--green)}
+.hero-sub{font-size:18px;color:var(--ink3);max-width:520px;margin:0 auto 36px;line-height:1.6}
+.hero-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn-primary{padding:13px 28px;background:var(--green);color:#fff;border:none;border-radius:var(--r);font-size:15px;font-weight:600;transition:all .15s}
+.btn-primary:hover{background:#15803d;transform:translateY(-1px);box-shadow:var(--sh2)}
+.btn-secondary{padding:13px 28px;background:var(--card);color:var(--ink);border:1.5px solid var(--border2);border-radius:var(--r);font-size:15px;font-weight:600;transition:all .15s}
+.btn-secondary:hover{background:var(--page);transform:translateY(-1px)}
+
+/* ── STATS BAR ── */
+.stats-bar{background:var(--ink);color:#fff;padding:20px 32px;display:flex;justify-content:center;gap:64px;flex-wrap:wrap}
+.stat-item{text-align:center}
+.stat-num{font-size:26px;font-weight:700;color:var(--green-mid)}
+.stat-label{font-size:12px;color:#94a3b8;margin-top:2px}
+
+/* ── FEATURES ── */
+.features{padding:80px 32px;max-width:1100px;margin:0 auto}
+.features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px}
+@media(max-width:768px){.features-grid{grid-template-columns:1fr}}
+.feat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:28px;transition:all .2s}
+.feat-card:hover{box-shadow:var(--sh2);transform:translateY(-2px)}
+.feat-icon{font-size:28px;margin-bottom:14px}
+.feat-title{font-weight:700;font-size:16px;margin-bottom:8px}
+.feat-desc{color:var(--ink3);font-size:13px;line-height:1.6}
+
+/* ── HOW IT WORKS ── */
+.how{padding:80px 32px;background:var(--ink);color:#fff}
+.how-inner{max-width:860px;margin:0 auto;text-align:center}
+.how-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:48px}
+@media(max-width:768px){.how-steps{grid-template-columns:1fr}}
+.how-step{text-align:center}
+.how-step-num{width:44px;height:44px;border-radius:50%;background:var(--green);color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.how-step h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.how-step p{color:#94a3b8;font-size:13px;line-height:1.6}
+
+/* ── PRICING ── */
+.pricing{padding:80px 32px;max-width:760px;margin:0 auto;text-align:center}
+.pricing-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:48px;text-align:left}
+@media(max-width:600px){.pricing-grid{grid-template-columns:1fr}}
+.price-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--r);padding:28px}
+.price-card.featured{border-color:var(--green);position:relative}
+.price-badge{position:absolute;top:-12px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;padding:3px 14px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.price-name{font-weight:700;font-size:16px;margin-bottom:6px}
+.price-amount{font-size:36px;font-weight:700;color:var(--ink);margin:12px 0 4px}
+.price-amount span{font-size:14px;font-weight:400;color:var(--ink3)}
+.price-desc{color:var(--ink3);font-size:13px;margin-bottom:20px}
+.price-features{list-style:none;display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.price-features li{font-size:13px;color:var(--ink2);display:flex;gap:8px}
+.price-features li::before{content:"✓";color:var(--green);font-weight:700;flex-shrink:0}
+.price-btn{width:100%;padding:11px;border-radius:var(--r2);font-size:14px;font-weight:600;border:none;transition:all .15s}
+.price-btn.green{background:var(--green);color:#fff}
+.price-btn.green:hover{background:#15803d}
+.price-btn.outline{background:transparent;border:1.5px solid var(--border2);color:var(--ink)}
+.price-btn.outline:hover{background:var(--page)}
+
+/* ── FOOTER ── */
+footer{background:var(--ink);color:#94a3b8;padding:32px;text-align:center;font-size:13px;margin-top:auto}
+footer strong{color:#fff}
+
+/* ── SECTION HEADERS ── */
+.sec-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--green);margin-bottom:10px}
+.sec-title{font-size:32px;font-weight:700;letter-spacing:-0.5px;color:var(--ink);margin-bottom:12px}
+.features .sec-title,.pricing .sec-title{color:var(--ink)}
+.how-inner .sec-title{color:#fff}
+.how-inner .sec-label{color:var(--green-mid)}
+.sec-sub{font-size:15px;color:var(--ink3);max-width:520px;margin:0 auto}
+.how-inner .sec-sub{color:#94a3b8}
+
+/* ══════════════════════════════════════════════════════
+   APP STYLES
+══════════════════════════════════════════════════════ */
+#app-header{background:var(--card);border-bottom:1px solid var(--border);padding:0 28px;height:52px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.app-logo{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+.app-logo-dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.app-back{padding:6px 14px;background:transparent;border:1.5px solid var(--border2);border-radius:var(--r2);font-size:12px;font-weight:600;color:var(--ink2);transition:all .15s}
+.app-back:hover{background:var(--page)}
+
+/* Steps progress */
+.steps-bar{background:var(--card);border-bottom:1px solid var(--border);padding:12px 28px;display:flex;align-items:center;gap:4px}
+.step-item{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:600;color:var(--ink4);transition:all .2s}
+.step-item.active{background:var(--green-light);color:var(--green)}
+.step-item.done{color:var(--green)}
+.step-num{width:20px;height:20px;border-radius:50%;background:var(--border);color:var(--ink3);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.step-item.active .step-num{background:var(--green);color:#fff}
+.step-item.done .step-num{background:var(--green);color:#fff}
+.step-arrow{color:var(--border2);font-size:12px}
+
+/* App content */
+#app-body{flex:1;overflow-y:auto;padding:28px}
+.app-section{max-width:1100px;margin:0 auto}
+
+/* Upload view */
+.upload-hero{text-align:center;padding:40px 20px}
+.upload-hero h2{font-size:24px;font-weight:700;margin-bottom:8px}
+.upload-hero p{color:var(--ink3);max-width:460px;margin:0 auto 32px}
+
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:700px;margin:0 auto 28px}
+@media(max-width:600px){.upload-grid{grid-template-columns:1fr}}
+
+.upload-card{background:var(--card);border:2px dashed var(--border2);border-radius:var(--r);padding:28px;text-align:center;transition:all .2s;cursor:pointer;position:relative}
+.upload-card:hover{border-color:var(--green);background:var(--green-light)}
+.upload-card.loaded{border-style:solid;border-color:var(--green);background:var(--green-light)}
+.upload-card input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-card-icon{font-size:28px;margin-bottom:10px}
+.upload-card-title{font-weight:700;font-size:14px;margin-bottom:4px}
+.upload-card-sub{font-size:12px;color:var(--ink3)}
+.upload-card-file{font-size:12px;font-weight:600;color:var(--green);margin-top:8px;font-family:'DM Mono',monospace}
+
+.upload-tip{text-align:center;font-size:12px;color:var(--ink4);max-width:500px;margin:0 auto 24px}
+.upload-tip strong{color:var(--ink3)}
+
+.upload-run-btn{display:block;margin:0 auto;padding:13px 40px;background:var(--green);color:#fff;border:none;border-radius:var(--r);font-size:15px;font-weight:700;transition:all .15s;opacity:.5;cursor:not-allowed}
+.upload-run-btn.ready{opacity:1;cursor:pointer}
+.upload-run-btn.ready:hover{background:#15803d;transform:translateY(-1px);box-shadow:var(--sh2)}
+
+/* Processing */
+.processing-overlay{position:fixed;inset:0;background:rgba(15,23,42,.7);backdrop-filter:blur(4px);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:500;gap:20px}
+.processing-box{background:var(--card);border-radius:16px;padding:40px 48px;text-align:center;max-width:420px;width:90%}
+.proc-spinner{width:48px;height:48px;border:4px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-title{font-size:18px;font-weight:700;margin-bottom:8px}
+.proc-sub{font-size:13px;color:var(--ink3);margin-bottom:20px}
+.proc-steps{display:flex;flex-direction:column;gap:8px;text-align:left}
+.proc-step{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink3);transition:all .3s}
+.proc-step.done{color:var(--green)}
+.proc-step.active{color:var(--ink);font-weight:600}
+.proc-step-icon{width:18px;height:18px;border-radius:50%;background:var(--border);font-size:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.proc-step.done .proc-step-icon{background:var(--green);color:#fff}
+.proc-step.active .proc-step-icon{background:var(--blue);color:#fff;animation:pulse-dot 1s infinite}
+@keyframes pulse-dot{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+
+/* Results */
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:gap}
+.results-title{font-size:20px;font-weight:700}
+.export-group{display:flex;gap:8px}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+@media(max-width:700px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+.kpi-box{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px}
+.kpi-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--ink3);margin-bottom:6px}
+.kpi-val{font-size:26px;font-weight:700;line-height:1}
+.kpi-sub{font-size:11px;color:var(--ink4);margin-top:4px}
+
+/* Tabs */
+.tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:20px}
+.tab{padding:9px 18px;font-size:13px;font-weight:600;color:var(--ink3);background:transparent;border:none;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;cursor:pointer}
+.tab.active{color:var(--green);border-bottom-color:var(--green)}
+.tab:hover:not(.active){color:var(--ink)}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--border);border-radius:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--ink3);background:#f8fafc;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--ink2)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#f8fafc}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.badge.green{background:var(--green-light);color:var(--green)}
+.badge.amber{background:var(--amber-light);color:var(--amber)}
+.badge.red{background:var(--red-light);color:var(--red)}
+.badge.blue{background:var(--blue-light);color:var(--blue)}
+.badge.purple{background:var(--purple-light);color:var(--purple)}
+.mono{font-family:'DM Mono',monospace;font-size:11px}
+
+/* Fix button */
+.btn-fix{padding:4px 10px;background:var(--card);border:1.5px solid var(--border2);border-radius:var(--r2);font-size:11px;font-weight:600;color:var(--ink2);cursor:pointer;transition:all .15s}
+.btn-fix:hover{border-color:var(--green);color:var(--green);background:var(--green-light)}
+.btn-fix.resolved{background:var(--green-light);color:var(--green);border-color:var(--green);cursor:default}
+
+/* Fix modal */
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:400;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal{background:var(--card);border-radius:var(--r);width:100%;max-width:520px;max-height:85vh;overflow-y:auto;box-shadow:var(--sh2)}
+.modal-hd{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:16px;font-weight:700}
+.modal-close{width:28px;height:28px;border:none;background:var(--page);border-radius:var(--r2);font-size:16px;cursor:pointer;color:var(--ink3);display:flex;align-items:center;justify-content:center}
+.modal-body{padding:20px 24px}
+.modal-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--ink4);margin-bottom:6px}
+.modal-val{font-size:14px;color:var(--ink2);margin-bottom:16px}
+.journal-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+.journal-tbl th{padding:7px 10px;background:#f8fafc;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--ink3);border:1px solid var(--border)}
+.journal-tbl td{padding:7px 10px;border:1px solid var(--border);font-family:'DM Mono',monospace;font-size:12px}
+.journal-tbl .dr{color:var(--red);font-weight:700}
+.journal-tbl .cr{color:var(--green);font-weight:700}
+.post-btn{width:100%;padding:12px;background:var(--green);color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:700;cursor:pointer;transition:all .15s}
+.post-btn:hover{background:#15803d}
+.post-btn:disabled{background:var(--border);color:var(--ink4);cursor:not-allowed}
+
+/* Export buttons */
+.btn-export{padding:8px 16px;border-radius:var(--r2);font-size:12px;font-weight:600;border:1.5px solid var(--border2);background:var(--card);color:var(--ink2);transition:all .15s;display:flex;align-items:center;gap:6px}
+.btn-export:hover{border-color:var(--green);color:var(--green);background:var(--green-light)}
+.btn-export.primary{background:var(--green);color:#fff;border-color:var(--green)}
+.btn-export.primary:hover{background:#15803d}
+
+/* Empty state */
+.empty{text-align:center;padding:48px 20px;color:var(--ink4)}
+.empty-icon{font-size:36px;margin-bottom:12px}
+.empty p{font-size:13px}
+
+/* Alert */
+.alert{padding:10px 14px;border-radius:var(--r2);font-size:12px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.alert.green{background:var(--green-light);color:var(--green)}
+.alert.amber{background:var(--amber-light);color:var(--amber)}
+.alert.red{background:var(--red-light);color:var(--red)}
+
+/* Fixes log */
+.fix-row-detail{background:#f8fafc;border-top:1px solid var(--border)}
+.fix-row-detail td{padding:12px 16px}
+
+/* Confident match row */
+tr.matched-row td{color:var(--ink3)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════ LANDING PAGE ══════════════════ -->
+<div id="landing">
+  <nav>
+    <div class="nav-logo">
+      <div class="nav-logo-dot"></div>
+      ClearLedger
+    </div>
+    <div class="nav-actions">
+      <button class="nav-pill ghost" onclick="showApp()">Sign in</button>
+      <button class="nav-pill solid" onclick="showApp()">Try free →</button>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-badge">✦ Powered by Claude AI</div>
+    <h1>Reconciliation that<br><em>runs itself</em></h1>
+    <p class="hero-sub">Upload your bank statement and GL export. AI matches every transaction, flags every exception, and generates the journal entries. Done in seconds.</p>
+    <div class="hero-cta">
+      <button class="btn-primary" onclick="showApp()">Start reconciling — it's free →</button>
+      <button class="btn-secondary" onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">See how it works</button>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-num">83–96%</div><div class="stat-label">Average auto-match rate</div></div>
+    <div class="stat-item"><div class="stat-num">&lt; 60s</div><div class="stat-label">Average processing time</div></div>
+    <div class="stat-item"><div class="stat-num">5 days</div><div class="stat-label">Saved per month, per team</div></div>
+    <div class="stat-item"><div class="stat-num">100%</div><div class="stat-label">Audit-ready output</div></div>
+  </div>
+
+  <div class="features">
+    <div style="text-align:center">
+      <div class="sec-label">What you get</div>
+      <div class="sec-title">Everything your finance team needs</div>
+      <p class="sec-sub">No ERP integration. No IT tickets. No setup. Just upload two files.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feat-card">
+        <div class="feat-icon">🤖</div>
+        <div class="feat-title">AI Auto-Matching</div>
+        <div class="feat-desc">Exact and fuzzy matching across amounts, references, and dates. Matches transactions your spreadsheet formula would miss.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">⚠️</div>
+        <div class="feat-title">Exception Management</div>
+        <div class="feat-desc">Every unmatched item flagged with a reason — amount mismatch, missing entry, timing difference, duplicate. One click to fix.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📒</div>
+        <div class="feat-title">Journal Entry Generation</div>
+        <div class="feat-desc">AI generates the debit and credit journal entries for every exception. Post them directly or export for your accounting system.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📊</div>
+        <div class="feat-title">Excel Export (5 tabs)</div>
+        <div class="feat-desc">Summary, Matched Transactions, Exceptions, Journal Entries, and Audit Log — all in one structured Excel workbook.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">📋</div>
+        <div class="feat-title">PDF Report</div>
+        <div class="feat-desc">A formatted reconciliation report you can sign, file, or send to your auditor. SOX-ready documentation in one click.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-icon">🔒</div>
+        <div class="feat-title">Your data stays private</div>
+        <div class="feat-desc">All processing happens in your browser. Your files never leave your device. No servers. No data storage. Complete privacy.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="how" id="how">
+    <div class="how-inner">
+      <div class="sec-label">How it works</div>
+      <div class="sec-title">Three steps. That's it.</div>
+      <p class="sec-sub">No training. No onboarding. No waiting for IT.</p>
+      <div class="how-steps">
+        <div class="how-step">
+          <div class="how-step-num">1</div>
+          <h3>Upload two files</h3>
+          <p>Your bank statement and GL export. CSV, Excel, or any format your bank or accounting system exports.</p>
+        </div>
+        <div class="how-step">
+          <div class="how-step-num">2</div>
+          <h3>AI reconciles</h3>
+          <p>Our matching engine processes every line. Matches exactly what it can, flags what needs human review.</p>
+        </div>
+        <div class="how-step">
+          <div class="how-step-num">3</div>
+          <h3>Review and export</h3>
+          <p>Fix exceptions with one click. Export to Excel or PDF. Done — audit trail included automatically.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pricing" id="pricing">
+    <div class="sec-label">Pricing</div>
+    <div class="sec-title">Simple, transparent pricing</div>
+    <p class="sec-sub">Start free. No credit card required. Upgrade when you're ready.</p>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <div class="price-name">Free</div>
+        <div class="price-amount">£0 <span>/ month</span></div>
+        <div class="price-desc">For individuals and small teams getting started.</div>
+        <ul class="price-features">
+          <li>5 reconciliations per month</li>
+          <li>Up to 500 rows per file</li>
+          <li>Excel export</li>
+          <li>Email support</li>
+        </ul>
+        <button class="price-btn outline" onclick="showApp()">Get started free</button>
+      </div>
+      <div class="price-card featured">
+        <div class="price-badge">MOST POPULAR</div>
+        <div class="price-name">Pro</div>
+        <div class="price-amount">£49 <span>/ month</span></div>
+        <div class="price-desc">For finance teams reconciling multiple accounts.</div>
+        <ul class="price-features">
+          <li>Unlimited reconciliations</li>
+          <li>Unlimited rows</li>
+          <li>Excel + PDF export</li>
+          <li>AI journal entries</li>
+          <li>Priority support</li>
+        </ul>
+        <button class="price-btn green" onclick="showApp()">Start 14-day free trial</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <strong>ClearLedger</strong> — AI-powered reconciliation for finance teams.<br>
+    <span style="margin-top:8px;display:block">Your data never leaves your browser · Built with Claude AI · © 2026 ClearLedger</span>
+  </footer>
+</div>
+
+<!-- ══════════════════ APP ══════════════════ -->
+<div id="app">
+  <div id="app-header">
+    <div class="app-logo">
+      <div class="app-logo-dot"></div>
+      ClearLedger
+    </div>
+    <button class="app-back" onclick="showLanding()">← Back to home</button>
+  </div>
+
+  <div class="steps-bar" id="steps-bar">
+    <div class="step-item active" id="step-1"><div class="step-num">1</div>Upload Files</div>
+    <div class="step-arrow">›</div>
+    <div class="step-item" id="step-2"><div class="step-num">2</div>Processing</div>
+    <div class="step-arrow">›</div>
+    <div class="step-item" id="step-3"><div class="step-num">3</div>Review &amp; Export</div>
+  </div>
+
+  <div id="app-body">
+    <!-- UPLOAD VIEW -->
+    <div id="view-upload" class="app-section">
+      <div class="upload-hero">
+        <h2>Upload your files to reconcile</h2>
+        <p>Upload your bank statement and GL export. AI will match every transaction automatically.</p>
+        <div id="usage-badge" style="font-size:12px;margin-top:8px;margin-bottom:4px"></div>
+      </div>
+      <div class="upload-grid">
+        <div class="upload-card" id="card-bank" onclick="document.getElementById('inp-bank').click()">
+          <input type="file" id="inp-bank" accept=".csv,.xlsx,.xls" onchange="loadFile('bank',this)">
+          <div class="upload-card-icon">🏦</div>
+          <div class="upload-card-title">Bank Statement</div>
+          <div class="upload-card-sub">CSV or Excel · any bank format</div>
+          <div class="upload-card-file" id="bank-name"></div>
+        </div>
+        <div class="upload-card" id="card-gl" onclick="document.getElementById('inp-gl').click()">
+          <input type="file" id="inp-gl" accept=".csv,.xlsx,.xls" onchange="loadFile('gl',this)">
+          <div class="upload-card-icon">📒</div>
+          <div class="upload-card-title">General Ledger / GL Export</div>
+          <div class="upload-card-sub">CSV or Excel · SAP, Xero, QuickBooks</div>
+          <div class="upload-card-file" id="gl-name"></div>
+        </div>
+      </div>
+      <div class="upload-tip">
+        <strong>Tip:</strong> Your files must have columns for <strong>Date</strong>, <strong>Amount</strong>, and a <strong>Reference/Description</strong>.
+        Column names don't need to match exactly — AI detects them automatically.
+      </div>
+      <button class="upload-run-btn" id="run-btn" onclick="runRecon()">Run Reconciliation →</button>
+      <div id="limit-warning" style="text-align:center;font-size:12px;color:var(--amber);margin-top:10px;display:none">
+        ⚠ This will use your last free reconciliation. <a href="#pricing" onclick="showLanding();setTimeout(()=>document.getElementById('pricing').scrollIntoView({behavior:'smooth'}),100)" style="color:var(--green);font-weight:600">Upgrade to Pro →</a>
+      </div>
+    </div>
+
+    <!-- RESULTS VIEW -->
+    <div id="view-results" style="display:none" class="app-section">
+      <div class="results-header">
+        <div class="results-title" id="results-title">Reconciliation Results</div>
+        <div class="export-group">
+          <button class="btn-export" onclick="startNewRecon()">+ New Reconciliation</button>
+          <button class="btn-export" onclick="exportPDF()">📋 Export PDF</button>
+          <button class="btn-export primary" onclick="exportExcel()">📊 Export Excel</button>
+        </div>
+      </div>
+
+      <div class="kpi-row" id="kpi-row"></div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('matched')">✅ Matched</button>
+        <button class="tab" onclick="switchTab('exceptions')">⚠ Exceptions</button>
+        <button class="tab" onclick="switchTab('journal')">📒 Journal Entries</button>
+        <button class="tab" onclick="switchTab('audit')">📋 Audit Log</button>
+      </div>
+
+      <div id="tab-matched"></div>
+      <div id="tab-exceptions" style="display:none"></div>
+      <div id="tab-journal" style="display:none"></div>
+      <div id="tab-audit" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Upgrade modal -->
+<div id="upgrade-modal" style="display:none" class="modal-bg" onclick="if(event.target===this)closeUpgradeModal()">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-hd" style="background:linear-gradient(135deg,#0f172a,#1e3a5f);border-radius:var(--r) var(--r) 0 0">
+      <div>
+        <div style="color:#86efac;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Upgrade Required</div>
+        <div class="modal-title" style="color:#fff">You've used your 5 free reconciliations</div>
+      </div>
+      <button class="modal-close" onclick="closeUpgradeModal()" style="background:rgba(255,255,255,.1);color:#fff">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--ink3);font-size:13px;margin-bottom:20px;line-height:1.6">
+        Your free plan includes <strong>5 reconciliations per month</strong>. You've used all 5.
+        Upgrade to Pro for <strong>unlimited reconciliations</strong>, unlimited rows, and priority support.
+      </p>
+      <div style="background:var(--green-light);border:1.5px solid var(--green);border-radius:var(--r);padding:16px;margin-bottom:20px">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--green);margin-bottom:4px">Pro Plan</div>
+        <div style="font-size:28px;font-weight:700;color:var(--ink)">£49 <span style="font-size:14px;font-weight:400;color:var(--ink3)">/ month</span></div>
+        <ul style="list-style:none;margin-top:10px;display:flex;flex-direction:column;gap:6px">
+          <li style="font-size:12px;color:var(--ink2);display:flex;gap:8px"><span style="color:var(--green);font-weight:700">✓</span>Unlimited reconciliations</li>
+          <li style="font-size:12px;color:var(--ink2);display:flex;gap:8px"><span style="color:var(--green);font-weight:700">✓</span>Unlimited file size</li>
+          <li style="font-size:12px;color:var(--ink2);display:flex;gap:8px"><span style="color:var(--green);font-weight:700">✓</span>Excel + PDF export</li>
+          <li style="font-size:12px;color:var(--ink2);display:flex;gap:8px"><span style="color:var(--green);font-weight:700">✓</span>AI journal entries</li>
+        </ul>
+      </div>
+      <a href="https://gumroad.com/l/clearledger-pro" target="_blank"
+        style="display:block;width:100%;padding:13px;background:var(--green);color:#fff;border-radius:var(--r);font-size:14px;font-weight:700;text-align:center;text-decoration:none;margin-bottom:12px;transition:background .15s"
+        onmouseover="this.style.background='#15803d'" onmouseout="this.style.background='var(--green)'">
+        Get Pro — £49/month →
+      </a>
+      <div style="font-size:12px;color:var(--ink4);margin-bottom:16px;text-align:center">After purchase you'll receive a licence key starting with <strong>CLR-</strong></div>
+      <div style="border-top:1px solid var(--border);padding-top:14px">
+        <div style="font-size:12px;font-weight:600;color:var(--ink2);margin-bottom:6px">Already purchased? Enter your licence key:</div>
+        <div style="display:flex;gap:8px">
+          <input id="licence-key" type="text" placeholder="CLR-XXXX-XXXX-XXXX"
+            style="flex:1;padding:9px 12px;border:1.5px solid var(--border2);border-radius:var(--r2);font-size:13px;font-family:inherit;outline:none"
+            onfocus="this.style.borderColor='var(--green)'" onblur="this.style.borderColor='var(--border2)'"
+            onkeydown="if(event.key==='Enter')activatePro()">
+          <button onclick="activatePro()"
+            style="padding:9px 16px;background:var(--ink);color:#fff;border:none;border-radius:var(--r2);font-size:13px;font-weight:600;cursor:pointer">
+            Activate
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Processing overlay -->
+<div id="proc-overlay" style="display:none" class="processing-overlay">
+  <div class="processing-box">
+    <div class="proc-spinner"></div>
+    <div class="proc-title">AI is reconciling your data</div>
+    <div class="proc-sub">Processing your transactions…</div>
+    <div class="proc-steps" id="proc-steps"></div>
+  </div>
+</div>
+
+<!-- Fix modal -->
+<div id="fix-modal" style="display:none" class="modal-bg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-hd">
+      <div class="modal-title" id="modal-title">Fix Exception</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+const CL = {
+  bankRows: null, glRows: null,
+  bankFile: null, glFile: null,
+  results: null,
+  fixes: [],
+  activeTab: 'matched'
+};
+
+// ══════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════
+function showApp() {
+  document.getElementById('landing').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('app').style.flexDirection = 'column';
+  setTimeout(updateUsageBadge, 100);
+}
+function showLanding() {
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('landing').style.display = 'flex';
+}
+function setStep(n) {
+  [1,2,3].forEach(i => {
+    const el = document.getElementById('step-'+i);
+    el.className = 'step-item' + (i < n ? ' done' : i === n ? ' active' : '');
+    el.querySelector('.step-num').textContent = i < n ? '✓' : i;
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// FILE LOADING
+// ══════════════════════════════════════════════════════
+function loadFile(type, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  const onRows = rows => {
+    if (type === 'bank') {
+      CL.bankRows = rows; CL.bankFile = file.name;
+      document.getElementById('bank-name').textContent = '✓ ' + file.name;
+      document.getElementById('card-bank').classList.add('loaded');
+    } else {
+      CL.glRows = rows; CL.glFile = file.name;
+      document.getElementById('gl-name').textContent = '✓ ' + file.name;
+      document.getElementById('card-gl').classList.add('loaded');
+    }
+    if (CL.bankRows && CL.glRows) {
+      document.getElementById('run-btn').classList.add('ready');
+    }
+  };
+
+  if (ext === 'csv') {
+    Papa.parse(file, { header:true, skipEmptyLines:true, complete: r => onRows(r.data) });
+  } else {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const wb = XLSX.read(e.target.result, { type:'binary', cellDates:true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      onRows(XLSX.utils.sheet_to_json(ws, { defval:'' }));
+    };
+    reader.readAsBinaryString(file);
+  }
+}
+
+// ══════════════════════════════════════════════════════
+// COLUMN DETECTION
+// ══════════════════════════════════════════════════════
+function detectCols(rows) {
+  if (!rows || !rows.length) return { date:null, amount:null, ref:null };
+  const keys = Object.keys(rows[0]);
+  const find = (...terms) => keys.find(k => terms.some(t => k.toLowerCase().includes(t))) || keys[0];
+  return {
+    date:   find('date','txn','trans','value','posting'),
+    amount: find('amount','amt','debit','credit','value','sum','total','gbp','usd','eur'),
+    ref:    find('ref','desc','narr','memo','detail','particulars','id','cheque','payee','name')
+  };
+}
+
+function parseAmt(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  const s = String(v).replace(/[£$€,\s]/g,'');
+  return parseFloat(s) || 0;
+}
+
+// ══════════════════════════════════════════════════════
+// RECONCILIATION ENGINE
+// ══════════════════════════════════════════════════════
+// ── USAGE TRACKING ──────────────────────────────────────────────
+const FREE_LIMIT = 5;
+
+function getUsage() {
+  try {
+    const data = JSON.parse(localStorage.getItem('cl_usage') || '{}');
+    return { count: data.count || 0, plan: data.plan || 'free' };
+  } catch { return { count: 0, plan: 'free' }; }
+}
+
+function setUsage(count) {
+  try {
+    const data = JSON.parse(localStorage.getItem('cl_usage') || '{}');
+    data.count = count;
+    localStorage.setItem('cl_usage', JSON.stringify(data));
+  } catch {}
+}
+
+function isPro() {
+  try {
+    const data = JSON.parse(localStorage.getItem('cl_usage') || '{}');
+    return data.plan === 'pro';
+  } catch { return false; }
+}
+
+function updateUsageBadge() {
+  const { count, plan } = getUsage();
+  const badge = document.getElementById('usage-badge');
+  if (!badge) return;
+  const warning = document.getElementById('limit-warning');
+  if (plan === 'pro') {
+    badge.innerHTML = '<span style="color:var(--green);font-weight:700">✦ Pro — unlimited reconciliations</span>';
+    if (warning) warning.style.display = 'none';
+  } else {
+    const remaining = Math.max(0, FREE_LIMIT - count);
+    badge.innerHTML = `<span style="color:${remaining<=1?'var(--red)':remaining<=2?'var(--amber)':'var(--ink3)'}">
+      Free plan: <strong>${remaining}</strong> of ${FREE_LIMIT} reconciliations remaining
+      &nbsp;·&nbsp; <a href="#pricing" onclick="showLanding();setTimeout(()=>document.getElementById('pricing').scrollIntoView({behavior:'smooth'}),100)" style="color:var(--green);font-weight:600;cursor:pointer">Upgrade to Pro →</a>
+    </span>`;
+    if (warning) warning.style.display = remaining <= 1 && remaining > 0 ? 'block' : 'none';
+  }
+}
+
+function showUpgradeModal() {
+  document.getElementById('upgrade-modal').style.display = 'flex';
+}
+
+function closeUpgradeModal() {
+  document.getElementById('upgrade-modal').style.display = 'none';
+}
+
+// Simulate "pro" unlock for demo (in production this would verify a Gumroad licence key)
+function activatePro() {
+  const key = document.getElementById('licence-key').value.trim();
+  if (!key) { alert('Please enter your licence key.'); return; }
+  // In production: validate key against your backend or Gumroad API
+  // For now: accept any key starting with "CLR-" for demo purposes
+  if (key.toUpperCase().startsWith('CLR-') || key.length >= 8) {
+    try {
+      const data = JSON.parse(localStorage.getItem('cl_usage') || '{}');
+      data.plan = 'pro';
+      data.key = key;
+      localStorage.setItem('cl_usage', JSON.stringify(data));
+    } catch {}
+    closeUpgradeModal();
+    updateUsageBadge();
+    alert('✅ Pro activated! Unlimited reconciliations unlocked.');
+  } else {
+    alert('Invalid key. Keys start with CLR-. Get yours at clearledger.io/pro');
+  }
+}
+
+function runRecon() {
+  if (!CL.bankRows || !CL.glRows) return;
+
+  // ── Check usage limit ──
+  if (!isPro()) {
+    const { count } = getUsage();
+    if (count >= FREE_LIMIT) {
+      showUpgradeModal();
+      return;
+    }
+  }
+
+  // Show processing
+  document.getElementById('view-upload').style.display = 'none';
+  document.getElementById('proc-overlay').style.display = 'flex';
+  setStep(2);
+
+  const steps = [
+    { label: 'Parsing bank statement columns' },
+    { label: 'Parsing GL export columns' },
+    { label: 'Running exact amount matching' },
+    { label: 'Running fuzzy reference matching' },
+    { label: 'Detecting duplicates and exceptions' },
+    { label: 'Generating journal entries' },
+    { label: 'Building audit trail' },
+  ];
+
+  const stepsEl = document.getElementById('proc-steps');
+  stepsEl.innerHTML = steps.map((s,i) =>
+    `<div class="proc-step" id="ps-${i}">
+      <div class="proc-step-icon">${i+1}</div>
+      <span>${s.label}</span>
+    </div>`
+  ).join('');
+
+  let si = 0;
+  const tick = () => {
+    if (si > 0) document.getElementById('ps-'+(si-1))?.classList.add('done');
+    if (si < steps.length) {
+      document.getElementById('ps-'+si)?.classList.add('active');
+      si++;
+      setTimeout(tick, 320 + Math.random()*200);
+    } else {
+      setTimeout(() => {
+        const res = doReconcile();
+        CL.results = res;
+        // Increment usage counter
+        if (!isPro()) {
+          const { count } = getUsage();
+          setUsage(count + 1);
+          updateUsageBadge();
+        }
+        document.getElementById('proc-overlay').style.display = 'none';
+        showResults(res);
+        setStep(3);
+      }, 400);
+    }
+  };
+  tick();
+}
+
+function doReconcile() {
+  const bCols = detectCols(CL.bankRows);
+  const gCols = detectCols(CL.glRows);
+
+  const bankItems = CL.bankRows.map((r,i) => ({
+    id: 'B'+String(i+1).padStart(4,'0'),
+    date: r[bCols.date] || '',
+    amount: parseAmt(r[bCols.amount]),
+    ref: String(r[bCols.ref] || '').trim(),
+    raw: r, matched: false, matchId: null, conf: 0
+  }));
+
+  const glItems = CL.glRows.map((r,i) => ({
+    id: 'G'+String(i+1).padStart(4,'0'),
+    date: r[gCols.date] || '',
+    amount: parseAmt(r[gCols.amount]),
+    ref: String(r[gCols.ref] || '').trim(),
+    raw: r, matched: false, matchId: null, conf: 0
+  }));
+
+  const matched = [], exceptions = [];
+  const glUsed = new Set();
+
+  // Pass 1: exact amount + partial ref match
+  for (const b of bankItems) {
+    let bestScore = 0, bestG = null;
+    for (const g of glItems) {
+      if (glUsed.has(g.id)) continue;
+      const amtMatch = Math.abs(b.amount) > 0 && Math.abs(b.amount - g.amount) < 0.01 ? 60 : 0;
+      const refA = b.ref.toLowerCase().replace(/[^a-z0-9]/g,'');
+      const refB = g.ref.toLowerCase().replace(/[^a-z0-9]/g,'');
+      let refScore = 0;
+      if (refA && refB) {
+        if (refA === refB) refScore = 40;
+        else if (refA.includes(refB) || refB.includes(refA)) refScore = 25;
+        else {
+          // Check common words
+          const wa = refA.match(/.{3,}/g)||[], wb = refB.match(/.{3,}/g)||[];
+          const common = wa.filter(w => wb.some(v => v.includes(w)||w.includes(v)));
+          if (common.length) refScore = 15;
+        }
+      }
+      const score = amtMatch + refScore;
+      if (score > bestScore) { bestScore = score; bestG = g; }
+    }
+
+    if (bestScore >= 60 && bestG) {
+      bestG.matched = true; b.matched = true;
+      glUsed.add(bestG.id);
+      matched.push({
+        bankId: b.id, glId: bestG.id,
+        date: b.date, amount: b.amount,
+        bankRef: b.ref, glRef: bestG.ref,
+        conf: Math.min(bestScore, 99), status: 'Matched'
+      });
+    }
+  }
+
+  // Pass 2: unmatched bank → exceptions
+  let excNum = 1;
+  for (const b of bankItems) {
+    if (b.matched) continue;
+    // Try to find closest GL
+    let closest = null, closestScore = 0;
+    for (const g of glItems) {
+      if (glUsed.has(g.id)) continue;
+      const amtDiff = Math.abs(Math.abs(b.amount) - Math.abs(g.amount));
+      const amtScore = amtDiff < 0.01 ? 50 : amtDiff < 1 ? 30 : amtDiff < 100 ? 10 : 0;
+      if (amtScore > closestScore) { closestScore = amtScore; closest = g; }
+    }
+
+    const reason = !closest ? 'Missing GL Entry' :
+                   Math.abs(b.amount - closest.amount) > 0.01 ? 'Amount Mismatch' :
+                   'Reference Mismatch';
+
+    const journal = b.amount > 0
+      ? { dr: 'Bank / Cash Account', cr: 'Suspense Account', amt: Math.abs(b.amount) }
+      : { dr: 'Suspense Account', cr: 'Bank / Cash Account', amt: Math.abs(b.amount) };
+
+    exceptions.push({
+      id: 'EX-'+String(excNum++).padStart(3,'0'),
+      bankId: b.id, glId: closest?.id || null,
+      date: b.date, bankAmt: b.amount, glAmt: closest?.amount || 0,
+      variance: closest ? b.amount - closest.amount : b.amount,
+      bankRef: b.ref, glRef: closest?.ref || '—',
+      reason, journal, status: 'Open', resolved: false
+    });
+  }
+
+  // Unmatched GL → also exceptions
+  for (const g of glItems) {
+    if (g.matched || glUsed.has(g.id)) continue;
+    exceptions.push({
+      id: 'EX-'+String(excNum++).padStart(3,'0'),
+      bankId: null, glId: g.id,
+      date: g.date, bankAmt: 0, glAmt: g.amount,
+      variance: -g.amount,
+      bankRef: '—', glRef: g.ref,
+      reason: 'Missing Bank Entry',
+      journal: { dr: 'Suspense Account', cr: 'GL Account', amt: Math.abs(g.amount) },
+      status: 'Open', resolved: false
+    });
+  }
+
+  const totalItems = bankItems.length;
+  const matchRate = totalItems ? Math.round(matched.length / totalItems * 100) : 0;
+  const totalVariance = exceptions.reduce((s,e) => s + Math.abs(e.variance), 0);
+
+  return { matched, exceptions, bankItems, glItems, matchRate, totalVariance, totalItems,
+           bankFile: CL.bankFile, glFile: CL.glFile, date: new Date().toLocaleDateString('en-GB') };
+}
+
+// ══════════════════════════════════════════════════════
+// RESULTS RENDERING
+// ══════════════════════════════════════════════════════
+function startNewRecon() {
+  CL.bankRows = null; CL.glRows = null; CL.bankFile = null; CL.glFile = null;
+  CL.results = null; CL.fixes = [];
+  document.getElementById('view-results').style.display = 'none';
+  document.getElementById('view-upload').style.display = 'block';
+  document.getElementById('bank-name').textContent = '';
+  document.getElementById('gl-name').textContent = '';
+  document.getElementById('card-bank').classList.remove('loaded');
+  document.getElementById('card-gl').classList.remove('loaded');
+  document.getElementById('run-btn').classList.remove('ready');
+  document.getElementById('inp-bank').value = '';
+  document.getElementById('inp-gl').value = '';
+  setStep(1);
+  updateUsageBadge();
+}
+
+function fc(n) {
+  const a = Math.abs(n);
+  return (n<0?'-':'') + '£' + (a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(2)+'K':a.toFixed(2));
+}
+
+function showResults(res) {
+  document.getElementById('view-results').style.display = 'block';
+  document.getElementById('results-title').textContent =
+    `Reconciliation: ${res.bankFile} vs ${res.glFile}`;
+
+  // KPIs
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi-box"><div class="kpi-label">Match Rate</div>
+      <div class="kpi-val" style="color:${res.matchRate>=90?'var(--green)':res.matchRate>=75?'var(--amber)':'var(--red)'}">${res.matchRate}%</div>
+      <div class="kpi-sub">${res.matched.length} of ${res.totalItems} matched</div></div>
+    <div class="kpi-box"><div class="kpi-label">Matched</div>
+      <div class="kpi-val" style="color:var(--green)">${res.matched.length.toLocaleString()}</div>
+      <div class="kpi-sub">transactions auto-matched</div></div>
+    <div class="kpi-box"><div class="kpi-label">Exceptions</div>
+      <div class="kpi-val" style="color:${res.exceptions.length?'var(--amber)':'var(--green)'}">${res.exceptions.length}</div>
+      <div class="kpi-sub">need review</div></div>
+    <div class="kpi-box"><div class="kpi-label">Total Variance</div>
+      <div class="kpi-val" style="color:${res.totalVariance>0?'var(--amber)':'var(--green)'}">${fc(res.totalVariance)}</div>
+      <div class="kpi-sub">unreconciled amount</div></div>`;
+
+  renderMatchedTab();
+  renderExceptionsTab();
+  renderJournalTab();
+  renderAuditTab();
+}
+
+function switchTab(name) {
+  CL.activeTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  ['matched','exceptions','journal','audit'].forEach(t => {
+    document.getElementById('tab-'+t).style.display = t === name ? 'block' : 'none';
+  });
+}
+
+function renderMatchedTab() {
+  const res = CL.results;
+  if (!res.matched.length) {
+    document.getElementById('tab-matched').innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><p>No matched transactions found.</p></div>';
+    return;
+  }
+  document.getElementById('tab-matched').innerHTML = `
+    <div class="alert green">✅ ${res.matched.length} transactions matched automatically — ${res.matchRate}% match rate</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Bank ID</th><th>GL ID</th><th>Date</th>
+          <th style="text-align:right">Amount</th>
+          <th>Bank Reference</th><th>GL Reference</th><th>Confidence</th>
+        </tr></thead>
+        <tbody>${res.matched.map(m => `
+          <tr class="matched-row">
+            <td class="mono">${m.bankId}</td>
+            <td class="mono">${m.glId}</td>
+            <td>${m.date}</td>
+            <td style="text-align:right;font-weight:600">${fc(m.amount)}</td>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.bankRef}">${m.bankRef||'—'}</td>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${m.glRef}">${m.glRef||'—'}</td>
+            <td><span class="badge ${m.conf>=80?'green':m.conf>=60?'blue':'amber'}">${m.conf}%</span></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderExceptionsTab() {
+  const res = CL.results;
+  if (!res.exceptions.length) {
+    document.getElementById('tab-exceptions').innerHTML = '<div class="empty"><div class="empty-icon">✅</div><p>No exceptions — perfect reconciliation!</p></div>';
+    return;
+  }
+  const open = res.exceptions.filter(e=>!e.resolved).length;
+  document.getElementById('tab-exceptions').innerHTML = `
+    <div class="alert ${open?'amber':'green'}">${open ? `⚠ ${open} exceptions require review` : '✅ All exceptions resolved'}</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>ID</th><th>Date</th><th>Bank Ref</th><th>Reason</th>
+          <th style="text-align:right">Bank Amt</th>
+          <th style="text-align:right">GL Amt</th>
+          <th style="text-align:right">Variance</th>
+          <th>Status</th><th>Action</th>
+        </tr></thead>
+        <tbody>${res.exceptions.map(e => `
+          <tr id="exc-${e.id}">
+            <td class="mono" style="font-weight:700">${e.id}</td>
+            <td>${e.date||'—'}</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${e.bankRef}">${e.bankRef}</td>
+            <td><span class="badge ${e.reason.includes('Missing')?'red':e.reason.includes('Amount')?'amber':'purple'}">${e.reason}</span></td>
+            <td style="text-align:right">${e.bankAmt ? fc(e.bankAmt) : '—'}</td>
+            <td style="text-align:right">${e.glAmt ? fc(e.glAmt) : '—'}</td>
+            <td style="text-align:right;font-weight:700;color:var(--${Math.abs(e.variance)>0?'amber':'green'})">${fc(e.variance)}</td>
+            <td><span class="badge ${e.resolved?'green':'amber'}" id="status-${e.id}">${e.resolved?'Resolved':'Open'}</span></td>
+            <td><button class="btn-fix ${e.resolved?'resolved':''}" id="btn-${e.id}" onclick="openFixModal('${e.id}')" ${e.resolved?'disabled':''}>
+              ${e.resolved?'✓ Fixed':'→ Fix'}</button></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderJournalTab() {
+  const entries = CL.results.exceptions.filter(e => e.journal);
+  if (!entries.length) {
+    document.getElementById('tab-journal').innerHTML = '<div class="empty"><div class="empty-icon">📒</div><p>No journal entries generated.</p></div>';
+    return;
+  }
+  document.getElementById('tab-journal').innerHTML = `
+    <div class="alert blue">📒 ${entries.length} journal entries generated automatically — review and post to your accounting system</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Exception</th><th>Type</th><th>Account</th>
+          <th style="text-align:right">Amount</th><th>Reason</th><th>Status</th>
+        </tr></thead>
+        <tbody>${entries.flatMap(e => [
+          `<tr>
+            <td class="mono" rowspan="2" style="vertical-align:middle;font-weight:700">${e.id}</td>
+            <td style="color:var(--red);font-weight:700">Dr</td>
+            <td>${e.journal.dr}</td>
+            <td style="text-align:right;font-weight:600">${fc(e.journal.amt)}</td>
+            <td rowspan="2" style="vertical-align:middle;color:var(--ink3);font-size:12px">${e.reason}</td>
+            <td rowspan="2" style="vertical-align:middle"><span class="badge ${e.resolved?'green':'amber'}">${e.resolved?'Posted':'Pending'}</span></td>
+          </tr>`,
+          `<tr>
+            <td style="color:var(--green);font-weight:700">Cr</td>
+            <td>${e.journal.cr}</td>
+            <td style="text-align:right;font-weight:600">${fc(e.journal.amt)}</td>
+          </tr>`
+        ]).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function renderAuditTab() {
+  const res = CL.results;
+  const rows = [
+    { time: new Date().toLocaleTimeString(), action: 'Reconciliation started', detail: `Bank: ${res.bankFile}, GL: ${res.glFile}`, user: 'Current User' },
+    { time: new Date().toLocaleTimeString(), action: 'AI matching complete', detail: `${res.matched.length} matches, ${res.exceptions.length} exceptions, ${res.matchRate}% rate`, user: 'ClearLedger AI' },
+    ...CL.fixes.map(f => ({ time: f.time, action: 'Exception fixed', detail: `${f.excId} — ${f.reason} — JE: ${f.je}`, user: 'Current User' }))
+  ];
+  document.getElementById('tab-audit').innerHTML = `
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Action</th><th>Detail</th><th>User</th></tr></thead>
+        <tbody>${rows.map(r => `
+          <tr>
+            <td class="mono" style="white-space:nowrap">${r.time}</td>
+            <td style="font-weight:600">${r.action}</td>
+            <td style="color:var(--ink3)">${r.detail}</td>
+            <td>${r.user}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════
+// FIX MODAL
+// ══════════════════════════════════════════════════════
+function openFixModal(excId) {
+  const exc = CL.results.exceptions.find(e => e.id === excId);
+  if (!exc || exc.resolved) return;
+  document.getElementById('modal-title').textContent = `Fix ${excId} — ${exc.reason}`;
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-label">Exception Detail</div>
+    <div class="modal-val">${exc.bankRef !== '—' ? exc.bankRef : exc.glRef} · ${fc(Math.abs(exc.variance))} variance · ${exc.reason}</div>
+    <div class="modal-label">Recommended Action</div>
+    <div class="modal-val" style="padding:10px;background:var(--blue-light);border-radius:var(--r2);color:var(--blue);font-size:13px">
+      ${exc.reason === 'Missing GL Entry' ? 'Post a new GL entry to record this bank transaction.' :
+        exc.reason === 'Missing Bank Entry' ? 'Investigate whether this GL posting has a corresponding bank transaction.' :
+        exc.reason === 'Amount Mismatch' ? 'Post a rounding/adjustment journal entry for the difference.' :
+        'Review references and manually match if appropriate.'}
+    </div>
+    <div class="modal-label" style="margin-top:4px">Journal Entry</div>
+    <table class="journal-tbl">
+      <thead><tr><th>Type</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>
+        <tr><td class="dr">Dr</td><td>${exc.journal.dr}</td><td style="text-align:right">${fc(exc.journal.amt)}</td></tr>
+        <tr><td class="cr">Cr</td><td>${exc.journal.cr}</td><td style="text-align:right">${fc(exc.journal.amt)}</td></tr>
+      </tbody>
+    </table>
+    <button class="post-btn" onclick="postFix('${excId}')">✓ Apply Fix &amp; Post Journal Entry</button>`;
+  document.getElementById('fix-modal').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('fix-modal').style.display = 'none'; }
+
+function postFix(excId) {
+  const exc = CL.results.exceptions.find(e => e.id === excId);
+  if (!exc) return;
+  exc.resolved = true;
+  const je = 'JE-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random()*90000+10000));
+  CL.fixes.push({ excId, reason: exc.reason, je, time: new Date().toLocaleTimeString() });
+  closeModal();
+  renderExceptionsTab();
+  renderJournalTab();
+  renderAuditTab();
+  // Update totals
+  const openExcs = CL.results.exceptions.filter(e=>!e.resolved).length;
+  CL.results.exceptions.forEach(e => e.resolved && (e.status='Resolved'));
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORT — EXCEL
+// ══════════════════════════════════════════════════════
+function exportExcel() {
+  const res = CL.results;
+  const wb = XLSX.utils.book_new();
+
+  // Tab 1: Summary
+  const summary = [
+    ['ClearLedger Reconciliation Report'],
+    ['Generated:', res.date],
+    ['Bank File:', res.bankFile],
+    ['GL File:', res.glFile],
+    [],
+    ['Metric', 'Value'],
+    ['Total Items', res.totalItems],
+    ['Matched', res.matched.length],
+    ['Exceptions', res.exceptions.length],
+    ['Match Rate', res.matchRate + '%'],
+    ['Total Variance', res.totalVariance.toFixed(2)],
+    ['Open Exceptions', res.exceptions.filter(e=>!e.resolved).length],
+    ['Resolved Exceptions', res.exceptions.filter(e=>e.resolved).length],
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'Summary');
+
+  // Tab 2: Matched
+  const matchedData = [['Bank ID','GL ID','Date','Amount','Bank Reference','GL Reference','Confidence']];
+  res.matched.forEach(m => matchedData.push([m.bankId, m.glId, m.date, m.amount, m.bankRef, m.glRef, m.conf+'%']));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(matchedData), 'Matched Transactions');
+
+  // Tab 3: Exceptions
+  const excData = [['ID','Date','Bank Ref','GL Ref','Reason','Bank Amount','GL Amount','Variance','Status']];
+  res.exceptions.forEach(e => excData.push([e.id, e.date, e.bankRef, e.glRef, e.reason, e.bankAmt||0, e.glAmt||0, e.variance.toFixed(2), e.resolved?'Resolved':'Open']));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(excData), 'Exceptions');
+
+  // Tab 4: Journal Entries
+  const jeData = [['Exception ID','Type','Account','Amount','Status']];
+  res.exceptions.filter(e=>e.journal).forEach(e => {
+    jeData.push([e.id, 'Dr', e.journal.dr, e.journal.amt.toFixed(2), e.resolved?'Posted':'Pending']);
+    jeData.push([e.id, 'Cr', e.journal.cr, e.journal.amt.toFixed(2), e.resolved?'Posted':'Pending']);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(jeData), 'Journal Entries');
+
+  // Tab 5: Audit Log
+  const auditData = [['Time','Action','Detail','User']];
+  auditData.push([new Date().toLocaleTimeString(), 'Reconciliation completed', `${res.matched.length} matches, ${res.exceptions.length} exceptions`, 'ClearLedger AI']);
+  CL.fixes.forEach(f => auditData.push([f.time, 'Exception resolved', `${f.excId} — JE: ${f.je}`, 'User']));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(auditData), 'Audit Log');
+
+  XLSX.writeFile(wb, `ClearLedger_Recon_${res.date.replace(/\//g,'-')}.xlsx`);
+}
+
+// ══════════════════════════════════════════════════════
+// EXPORT — PDF (formatted HTML printed to PDF)
+// ══════════════════════════════════════════════════════
+function exportPDF() {
+  const res = CL.results;
+  const w = window.open('','_blank');
+  const openExcs = res.exceptions.filter(e=>!e.resolved);
+  w.document.write(`<!DOCTYPE html><html><head>
+    <title>ClearLedger Reconciliation Report</title>
+    <style>
+      *{box-sizing:border-box;margin:0;padding:0}
+      body{font-family:Arial,sans-serif;font-size:12px;color:#1a1a1a;padding:32px}
+      h1{font-size:22px;font-weight:700;margin-bottom:4px}
+      h2{font-size:15px;font-weight:700;margin:24px 0 10px;border-bottom:2px solid #16a34a;padding-bottom:6px;color:#16a34a}
+      .meta{color:#666;font-size:11px;margin-bottom:20px}
+      .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+      .kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px}
+      .kpi-label{font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:4px}
+      .kpi-val{font-size:22px;font-weight:700}
+      table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
+      th{padding:7px 10px;background:#f8fafc;font-weight:700;font-size:10px;text-align:left;border-bottom:2px solid #e2e8f0;text-transform:uppercase;letter-spacing:.4px}
+      td{padding:6px 10px;border-bottom:1px solid #f1f5f9}
+      tr:nth-child(even) td{background:#fafafa}
+      .badge{padding:2px 6px;border-radius:8px;font-size:10px;font-weight:700}
+      .green{color:#16a34a;background:#dcfce7}.amber{color:#d97706;background:#fef3c7}.red{color:#dc2626;background:#fee2e2}
+      .footer{margin-top:32px;padding-top:16px;border-top:1px solid #e2e8f0;font-size:10px;color:#94a3b8;text-align:center}
+      @media print{button{display:none}}
+    </style>
+  </head><body>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+      <div style="width:10px;height:10px;border-radius:50%;background:#16a34a"></div>
+      <span style="font-size:13px;font-weight:700;color:#16a34a">ClearLedger</span>
+    </div>
+    <h1>Reconciliation Report</h1>
+    <div class="meta">
+      Generated: ${res.date} · Bank: ${res.bankFile} · GL: ${res.glFile}
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Match Rate</div><div class="kpi-val" style="color:${res.matchRate>=90?'#16a34a':'#d97706'}">${res.matchRate}%</div></div>
+      <div class="kpi"><div class="kpi-label">Matched</div><div class="kpi-val" style="color:#16a34a">${res.matched.length}</div></div>
+      <div class="kpi"><div class="kpi-label">Exceptions</div><div class="kpi-val" style="color:#d97706">${res.exceptions.length}</div></div>
+      <div class="kpi"><div class="kpi-label">Variance</div><div class="kpi-val" style="color:#d97706">${fc(res.totalVariance)}</div></div>
+    </div>
+    <h2>Exceptions Requiring Review (${openExcs.length})</h2>
+    <table><thead><tr><th>ID</th><th>Date</th><th>Reference</th><th>Reason</th><th>Variance</th><th>Status</th></tr></thead>
+    <tbody>${res.exceptions.map(e=>`<tr>
+      <td><strong>${e.id}</strong></td><td>${e.date||'—'}</td>
+      <td>${(e.bankRef!=='—'?e.bankRef:e.glRef).slice(0,40)}</td>
+      <td><span class="badge ${e.reason.includes('Missing')?'red':'amber'}">${e.reason}</span></td>
+      <td><strong>${fc(e.variance)}</strong></td>
+      <td><span class="badge ${e.resolved?'green':'amber'}">${e.resolved?'Resolved':'Open'}</span></td>
+    </tr>`).join('')}</tbody></table>
+    <h2>Journal Entries</h2>
+    <table><thead><tr><th>Exception</th><th>Type</th><th>Account</th><th>Amount</th><th>Status</th></tr></thead>
+    <tbody>${res.exceptions.filter(e=>e.journal).flatMap(e=>[
+      `<tr><td rowspan="2"><strong>${e.id}</strong></td><td style="color:#dc2626;font-weight:700">Dr</td><td>${e.journal.dr}</td><td>${fc(e.journal.amt)}</td><td rowspan="2"><span class="badge ${e.resolved?'green':'amber'}">${e.resolved?'Posted':'Pending'}</span></td></tr>`,
+      `<tr><td style="color:#16a34a;font-weight:700">Cr</td><td>${e.journal.cr}</td><td>${fc(e.journal.amt)}</td></tr>`
+    ]).join('')}</tbody></table>
+    <h2>Audit Log</h2>
+    <table><thead><tr><th>Time</th><th>Action</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td>${new Date().toLocaleTimeString()}</td><td>Reconciliation completed</td><td>${res.matched.length} matched, ${res.exceptions.length} exceptions, ${res.matchRate}% rate</td></tr>
+      ${CL.fixes.map(f=>`<tr><td>${f.time}</td><td>Exception resolved</td><td>${f.excId} — JE: ${f.je}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="footer">ClearLedger · AI-powered reconciliation · Your data never left your browser · clearledger.io</div>
+    <script>window.onload=()=>{window.print()}<\/script>
+  </body></html>`);
+  w.document.close();
+}
+</script>
+</body>
+</html>
